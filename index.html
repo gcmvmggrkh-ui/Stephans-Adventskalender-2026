@@ -51,6 +51,8 @@ main{max-width:560px;margin:0 auto;padding:14px 12px 28px}
 .sheet p{font-family:Georgia,"Times New Roman",serif;font-size:18px;line-height:1.55;margin:0 0 20px;max-height:52vh;overflow-y:auto}
 .sheet button{font:inherit;font-weight:700;font-size:18px;background:#fff;color:#111;border:0;border-radius:6px;padding:10px 18px;cursor:pointer}
 .sheet button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+.sheet button.ghost{background:transparent;color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.5)}
 @media (prefers-reduced-motion: reduce){.door,.modal,.sheet,.toast{transition:none}.slot.shake .door{animation:none}}
 </style>
 </head>
@@ -65,7 +67,7 @@ main{max-width:560px;margin:0 auto;padding:14px 12px 28px}
     <div class="date" id="mDate"></div>
     <h2 id="mTitle"></h2>
     <p id="mText"></p>
-    <button id="mClose">Schließen</button>
+    <div class="btns"><button id="mClose">Schließen</button><button id="mShut" class="ghost">Türchen zumachen</button></div>
   </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
@@ -176,25 +178,26 @@ const ORDER = [14,3,21,8, 11,19,1,16, 6,23,12,4, 17,9,24,2, 20,5,13,22, 10,18,7,
 const COLS=4, ROWS=6, X0=3, X1=97, Y0=24.5, Y1=97.5, GAP=1.6;
 const cal=document.getElementById('cal');
 const IMG=getComputedStyle(cal).backgroundImage;
-const preview = location.hash==='#vorschau';
+const isPreview = ()=>location.hash.toLowerCase()==='#vorschau';
 const KEY='stephan-advent-offen';
 let opened=new Set();
 try{ opened=new Set(JSON.parse(localStorage.getItem(KEY)||'[]')); }catch(e){}
 function save(){ try{ localStorage.setItem(KEY,JSON.stringify([...opened])); }catch(e){} }
 
 function unlocked(n){
-  if(!NACH_DATUM_SPERREN||preview) return true;
+  if(!NACH_DATUM_SPERREN||isPreview()) return true;
   const d=new Date(), m=d.getMonth();
   if(m===11) return d.getDate()>=n;
   if(m===0) return true;
   return false;
 }
 const cw=(X1-X0-GAP*(COLS-1))/COLS, ch=(Y1-Y0-GAP*(ROWS-1))/ROWS;
+const slots={};
 ORDER.forEach((n,i)=>{
   const c=i%COLS, r=Math.floor(i/COLS);
   const x=X0+c*(cw+GAP), y=Y0+r*(ch+GAP);
   const slot=document.createElement('div');
-  slot.className='slot';
+  slot.className='slot'; slots[n]=slot;
   Object.assign(slot.style,{left:x+'%',top:y+'%',width:cw+'%',height:ch+'%'});
   const back=document.createElement('div');
   back.className='back'; back.innerHTML='<span>'+n+'</span>';
@@ -219,8 +222,9 @@ ORDER.forEach((n,i)=>{
   back.addEventListener('click',()=>show(n));
 });
 const modal=document.getElementById('modal');
-let lastFocus=null;
+let lastFocus=null, current=null;
 function show(n){
+  current=n;
   lastFocus=document.activeElement;
   document.getElementById('mDay').textContent=n;
   document.getElementById('mDate').textContent=n+'. Dezember';
@@ -230,11 +234,18 @@ function show(n){
 }
 function hide(){ modal.classList.remove('show'); if(lastFocus) lastFocus.focus(); }
 document.getElementById('mClose').onclick=hide;
+document.getElementById('mShut').onclick=()=>{
+  const s=slots[current]; if(!s){hide();return;}
+  s.classList.remove('open'); opened.delete(current); save();
+  modal.classList.remove('show'); s.querySelector('.door').focus();
+};
 modal.addEventListener('click',e=>{ if(e.target===modal) hide(); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') hide(); });
 let tt;
 function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>el.classList.remove('show'),2200); }
-if(preview) document.getElementById('hint').textContent='Vorschau: Alle Türchen lassen sich öffnen.';
+const HINT=document.getElementById('hint').textContent;
+function setHint(){ document.getElementById('hint').textContent=isPreview()?'Vorschau: Alle Türchen lassen sich öffnen.':HINT; }
+setHint(); window.addEventListener('hashchange',setHint);
 </script>
 </body>
 </html>
